@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dist-electron/
+release/
+library/
+.cloud-attachments/
+.freebuff/
+threads/
+*.log
+.DS_Store
+Thumbs.db

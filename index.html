@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Shapesmith — CNC shape assembly</title>
+  </head>
+  <body>
+    <div class="app">
+      <header class="titlebar">
+        <div class="brand">
+          <span class="mark">⌗</span>
+          <div>
+            <h1>Shapesmith</h1>
+            <p>
+              Shape assembly for routers and plasma tables
+              <button
+                type="button"
+                id="build-notes"
+                class="build-stamp"
+                title="Version, build date and what changed — the printed quick-start sheet carries the same stamp"
+              >
+                <span id="build-stamp"></span>
+              </button>
+            </p>
+          </div>
+        </div>
+        <div class="docname">
+          <label for="doc-name">Drawing</label>
+          <input id="doc-name" type="text" spellcheck="false" />
+        </div>
+      </header>
+
+      <nav class="toolbar" aria-label="Commands">
+        <div class="row">
+        <div class="group">
+          <label
+            class="field"
+            title="Units for every length field and readout. The drawing is always stored in millimetres."
+          >
+            <span>units</span>
+            <select id="units" aria-label="display units">
+              <option value="mm">mm</option>
+              <option value="in">inch</option>
+            </select>
+          </label>
+        </div>
+        <div class="group">
+          <label
+            class="field"
+            title="Working size. The dashed outline is the board you design inside; its centre lines are the mirror axes."
+          >
+            <span>board</span>
+            <input id="board-w" type="number" min="1" step="10" placeholder="width" aria-label="board width" />
+            <span class="dim">×</span>
+            <input id="board-h" type="number" min="1" step="10" placeholder="height" aria-label="board height" />
+            <span class="unit">mm</span>
+          </label>
+          <button data-cmd="set-board" title="Draw the working board outline">Set</button>
+          <button data-cmd="clear-board" title="Remove the board outline">Clear</button>
+        </div>
+        <div class="group">
+          <button data-cmd="new" title="New drawing">New</button>
+          <button data-cmd="open" title="Open a Shapesmith drawing, or import an SVG or DXF file">Open</button>
+          <button data-cmd="example" title="Load a worked mirror example">Example</button>
+          <button data-cmd="gallery-save" title="Save this drawing into the gallery">Save</button>
+          <button data-cmd="gallery" title="Drawings saved in this browser">Gallery</button>
+        </div>
+        <div class="group">
+          <button data-cmd="export-svg" title="Export SVG (mm, 1:1)">SVG</button>
+          <button data-cmd="export-dxf" title="Export DXF R12 for CAM">DXF</button>
+          <button data-cmd="export-json" title="Save editable project">JSON</button>
+          <button data-cmd="export-png" title="Save the canvas as an image">PNG</button>
+          <button data-cmd="preview" title="See how a bit would cut this drawing">Preview</button>
+        </div>
+        <div class="group">
+          <label class="check" title="Snap to the displayed grid">
+            <input id="grid-snap" type="checkbox" checked />
+            <span>grid snap</span>
+          </label>
+          <button data-cmd="fit" title="Zoom to fit (0)">Fit</button>
+        </div>
+        <div class="group">
+          <label
+            class="field"
+            title="Line up separate shapes on an edge or centre line, or put the whole selection in the middle of the board"
+          >
+            <span>align</span>
+            <select id="align-mode" aria-label="alignment">
+              <option value="board">board centre</option>
+              <option value="left">left edges</option>
+              <option value="right">right edges</option>
+              <option value="top">top edges</option>
+              <option value="bottom">bottom edges</option>
+              <option value="centreX">centres across</option>
+              <option value="centreY">centres up</option>
+              <option value="spread">spread evenly</option>
+              <option value="pack">pack at gap</option>
+              <option value="nest">fill board with copies</option>
+            </select>
+            <input
+              id="spread-gap"
+              type="number"
+              step="1"
+              placeholder="gap"
+              aria-label="spread gap"
+              title="Leave blank to even out the gaps inside the row as it stands, or type a spacing to lay the row out at exactly that gap from the first piece. Packing with this blank uses one bit diameter."
+            />
+            <span class="unit">mm</span>
+            <button data-cmd="align" title="Apply this alignment to the selection">Go</button>
+          </label>
+        </div>
+        </div>
+
+        <div class="row">
+        <div class="group">
+          <button data-cmd="undo" title="Undo (Ctrl+Z)">Undo</button>
+          <button data-cmd="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+          <button data-cmd="copy" title="Copy (Ctrl+C)">Copy</button>
+          <button data-cmd="paste" title="Paste (Ctrl+V)">Paste</button>
+          <button data-cmd="dup" title="Duplicate (Ctrl+D)">Duplicate</button>
+          <button data-cmd="del" title="Delete (Del)">Delete</button>
+          <button data-cmd="all" title="Select all (Ctrl+A)">All</button>
+        </div>
+        <div class="group">
+          <button data-cmd="flip-h" title="Flip selection horizontally in place (F)">Flip H</button>
+          <button data-cmd="flip-v" title="Flip selection vertically in place (Shift+F)">Flip V</button>
+          <button data-cmd="mirror-h" title="Mirror a copy across the board's vertical centre line, welded at the seam (M)">Mirror H</button>
+          <button data-cmd="mirror-v" title="Mirror a copy across the board's horizontal centre line, welded at the seam (Shift+M)">Mirror V</button>
+          <label class="field" title="Distance pushed beyond the centre line. 0 welds the copy onto the seam">
+            <span>gap</span>
+            <input id="gap" type="number" step="1" min="0" value="0" />
+            <span class="unit">mm</span>
+          </label>
+        </div>
+        <div class="group">
+          <button data-cmd="weld" title="Weld selected points into one (W)">Weld</button>
+          <button data-cmd="heal" title="Close hairline gaps between nearly-touching points (G)">Heal gaps</button>
+          <button data-cmd="detach" title="Detach selected edges from their joints (X)">Detach</button>
+        </div>
+        <div class="group">
+          <label class="field" title="Move the selection by an exact amount">
+            <span>move</span>
+            <input id="dx" type="number" step="1" value="0" aria-label="dx" />
+            <input id="dy" type="number" step="1" value="0" aria-label="dy" />
+            <span class="unit">mm</span>
+            <button data-cmd="offset" title="Apply the offset">Apply</button>
+          </label>
+          <label
+            class="field"
+            title="Position of the selection's lower-left corner. Type a coordinate and press Enter to put it there."
+          >
+            <span>at</span>
+            <input id="at-x" type="number" step="1" placeholder="x" aria-label="place x" />
+            <input id="at-y" type="number" step="1" placeholder="y" aria-label="place y" />
+            <span class="unit">mm</span>
+            <button data-cmd="place" title="Move the selection to this position">Go</button>
+          </label>
+        </div>
+        </div>
+      </nav>
+
+      <main class="work">
+        <aside class="sidebar">
+          <section>
+            <h2>Draw</h2>
+            <div class="tools" id="tools">
+              <button data-tool="select" title="Select (V)"><span>Select</span><kbd>V</kbd></button>
+              <button data-tool="point" title="Marker point (P)"><span>Point</span><kbd>P</kbd></button>
+              <button data-tool="line" title="Line (L)"><span>Line</span><kbd>L</kbd></button>
+              <button
+                data-tool="arc"
+                title="Arc (A) — click the two ends, then move to bow it out either side and click again to finish"
+              >
+                <span>Arc</span><kbd>A</kbd>
+              </button>
+              <button data-tool="rect" title="Rectangle (R)"><span>Rect</span><kbd>R</kbd></button>
+              <button data-tool="circle" title="Circle (C)"><span>Circle</span><kbd>C</kbd></button>
+              <button
+                data-tool="sketch"
+                title="Sketch (S) — drag a rough shape by hand. A circle, rectangle or line comes back clean and exact; anything else is smoothed into arcs within a couple of millimetres"
+              >
+                <span>Sketch</span><kbd>S</kbd>
+              </button>
+              <button
+                data-tool="text"
+                title="Lettering (Shift+T) — type the word in the Text panel, then click the canvas to place it"
+              >
+                <span>Text</span><kbd>⇧T</kbd>
+              </button>
+              <button
+                data-tool="rotate"
+                title="Rotate the selection a step at a time (T) — click the canvas, press Tab, or press this button again. Alt-click the canvas to put the pivot on a joint"
+              >
+                <span>Rotate</span><kbd>T</kbd>
+              </button>
+              <button
+                data-tool="measure"
+                title="Measure between two points (D) — joints snap, so a joint-to-joint distance is exact. The reading is a guide, not geometry: it is never exported"
+              >
+                <span>Measure</span><kbd>D</kbd>
+              </button>
+              <button
+                data-tool="tab"
+                title="Holding tab (H) — click the outline to leave a tab at that spot, and click a tab again to take it away. Uses the width below"
+              >
+                <span>Tab</span><kbd>H</kbd>
+              </button>
+            </div>
+            <label
+              class="field"
+              title="Degrees turned by each step: click the canvas, press Tab, or press Rotate again while it is the active tool"
+            >
+              <span>turn</span>
+              <input id="turn-angle" type="number" step="15" value="90" aria-label="rotation angle" />
+              <span class="dim">°</span>
+            </label>
+          </section>
+
+          <section>
+            <h2>Size</h2>
+            <p class="note">
+              Type the size the selection should be. It grows from its lower-left corner, so
+              <strong>at</strong> in the toolbar still marks where it starts.
+            </p>
+            <div class="size-block">
+              <label class="field" title="Exact width of the selection. With even ticked, the height follows.">
+                <span>width</span>
+                <input id="size-w" type="number" min="0" step="1" aria-label="selection width" />
+                <span class="unit">mm</span>
+              </label>
+              <label class="field" title="Exact height of the selection. With even ticked, the width follows.">
+                <span>height</span>
+                <input id="size-h" type="number" min="0" step="1" aria-label="selection height" />
+                <span class="unit">mm</span>
+              </label>
+              <label
+                class="check"
+                title="Keep the proportions: type one side and the other follows in step. Curved pieces always scale this way — an arc squashed in one direction would be an oval, which this drawing cannot hold."
+              >
+                <input id="size-even" type="checkbox" checked />
+                <span>even</span>
+              </label>
+              <div class="size-line">
+                <label
+                  class="field"
+                  title="Length of the selected line. The end away from a joint moves, so a weld at the far end stays where you put it."
+                >
+                  <span>length</span>
+                  <input id="line-length" type="number" min="0" step="1" aria-label="line length" />
+                  <span class="unit">mm</span>
+                </label>
+                <label
+                  class="field"
+                  title="Direction of the selected line: degrees counter-clockwise from straight right, so 90° points up the board. The line turns about the end that stays put."
+                >
+                  <span>angle</span>
+                  <input id="line-angle" type="number" step="15" aria-label="line angle" />
+                  <span class="dim">°</span>
+                </label>
+              </div>
+            </div>
+          </section>
+
+          <section>
+            <h2>Text</h2>
+            <p class="note">
+              Single-stroke lettering: the bit follows each letter's centre line, so the letters engrave at the
+              size you set with nothing to offset. Capitals only — a lowercase letter is drawn as its capital.
+              Size and space apply to the next click; to respace a word already placed, delete it and place it again.
+            </p>
+            <label class="field field-wide" title="The word to place. Press Enter or pick Text, then click the canvas.">
+              <input
+                id="text-value"
+                type="text"
+                placeholder="KURT AND SONS"
+                aria-label="text to place"
+                spellcheck="false"
+                autocomplete="off"
+              />
+            </label>
+            <div class="field-row">
+              <label class="field" title="Cap height of the letters — the height of a capital, not the whole line">
+                <span>size</span>
+                <input id="text-size" type="number" min="2" step="1" value="20" aria-label="letter height" />
+                <span class="unit" id="text-size-unit">mm</span>
+              </label>
+              <label
+                class="field"
+                title="Space left between one letter and the next. Blank uses the font's own spacing, which grows with the height; a number is exact, so a word can be opened out to fill a line or closed up tight."
+              >
+                <span>space</span>
+                <input id="text-space" type="number" min="0" step="1" placeholder="auto" aria-label="letter spacing" />
+                <span class="unit" id="text-space-unit">mm</span>
+              </label>
+            </div>
+          </section>
+
+          <section>
+            <h2>Shape library</h2>
+            <p class="note">
+              Click to drop at the width below, or drag to size one by eye. Endpoints weld to nearby joints.
+            </p>
+            <div class="size-block">
+              <label
+                class="field"
+                title="Width of each shape a click drops, for the built-in stamps and your own alike. Leave it blank to drop at the stamp's own size; a drag on the canvas still sets the size by distance."
+              >
+                <span>width</span>
+                <input id="stamp-width" type="number" min="1" step="5" placeholder="40" aria-label="dropped shape width" />
+                <span class="unit">mm</span>
+              </label>
+            </div>
+            <div class="palette" id="palette"></div>
+            <div class="shape-save">
+              <input
+                id="shape-name"
+                type="text"
+                spellcheck="false"
+                placeholder="name this shape"
+                aria-label="new shape name"
+                title="Name for the selection you are about to keep"
+              />
+              <button data-cmd="shape-save" title="Keep the selection as a shape you can drop like the stamps">
+                Save
+              </button>
+            </div>
+            <button data-cmd="shape-remove" id="shape-remove" class="danger wide" hidden title="Remove this shape from the library">
+              Remove this shape
+            </button>
+          </section>
+
+          <section>
+            <h2>Reference</h2>
+            <p class="note">Load a photo or sketch as a background, size it in real-world units, then trace it into editable geometry.</p>
+            <div class="ref-actions">
+              <button id="image-load" title="Load a background image">Load image…</button>
+              <button id="image-clear" title="Remove the reference">Remove</button>
+            </div>
+            <div id="image-controls" class="ref-controls" hidden>
+              <label class="field" title="Real-world width of the reference. Set this first so traced geometry comes out the right size.">
+                <span>width</span>
+                <input id="image-width" type="number" min="0.01" step="any" />
+                <span class="unit">mm</span>
+              </label>
+              <label class="field" title="Real-world height. With lock ticked it follows the width, so the picture keeps its shape.">
+                <span>height</span>
+                <input id="image-height" type="number" min="0.01" step="any" />
+                <span class="unit">mm</span>
+              </label>
+              <label
+                class="check"
+                title="Keep the picture's proportions: type either side and the other follows. Unlocked, each side is set on its own and the picture stretches — a trace of it comes out stretched the same way."
+              >
+                <input id="image-lock" type="checkbox" checked />
+                <span>lock</span>
+              </label>
+              <label class="field" title="Fade so your lines stay readable over the picture">
+                <span>fade</span>
+                <input id="image-opacity" type="range" min="5" max="100" value="55" />
+              </label>
+              <label class="check">
+                <input id="image-visible" type="checkbox" checked />
+                <span>visible</span>
+              </label>
+              <button id="image-centre" title="Centre the reference on the board">Centre</button>
+
+              <div class="trace-block">
+                <label
+                  class="field"
+                  title="Outline follows the edge of the ink; line centre follows the middle of drawn strokes"
+                >
+                  <span>trace</span>
+                  <select id="trace-mode">
+                    <option value="outline">Outline</option>
+                    <option value="centre">Line centre</option>
+                  </select>
+                </label>
+                <label class="field" title="How far the traced outline may be simplified, in the units above">
+                  <span>detail</span>
+                  <input id="trace-detail" type="number" min="0.05" max="3" step="0.05" value="0.3" />
+                  <span class="unit">mm</span>
+                </label>
+                <div class="ref-toggles">
+                  <label class="check" title="Fit true arcs where the outline is circular">
+                    <input id="trace-arcs" type="checkbox" checked />
+                    <span>arcs</span>
+                  </label>
+                  <label class="check" title="Swap which side of the threshold counts as ink">
+                    <input id="trace-invert" type="checkbox" />
+                    <span>invert</span>
+                  </label>
+                </div>
+                <button id="trace-run" class="primary" title="Turn the reference into editable lines and arcs">
+                  Trace to shapes
+                </button>
+              </div>
+            </div>
+            <input id="image-file" type="file" accept="image/*" hidden />
+          </section>
+
+          <section>
+            <h2>Cut</h2>
+            <p class="note">
+              Cutter compensation: the exported path is offset by half the bit, so the part comes out the size
+              you drew.
+            </p>
+            <div class="ref-controls">
+              <label class="field" title="Diameter of the cutter. The path moves half of this away from the line.">
+                <span>bit</span>
+                <input id="kerf-diameter" type="number" min="0.5" step="1" value="6" aria-label="cutter diameter" />
+                <span class="unit">mm</span>
+              </label>
+              <label class="field" title="Which side of the drawn line the bit runs on">
+                <span>cut</span>
+                <select
+                  id="kerf-mode"
+                  aria-label="compensation"
+                  title="Which side of the drawn line the bit runs on. Auto keeps parts at their drawn size and cuts holes at theirs."
+                >
+                  <option value="off">off</option>
+                  <option value="auto">auto</option>
+                  <option value="outside">outside</option>
+                  <option value="inside">inside</option>
+                </select>
+              </label>
+              <label
+                class="field"
+                title="A round bit cannot cut a square inside corner. Dogbone plunges a circle of the bit at each sharp corner; T-bone shifts that circle along one edge so a part can slide in."
+              >
+                <span>corners</span>
+                <select id="relief-mode" aria-label="corner relief">
+                  <option value="off">square</option>
+                  <option value="dogbone">dogbone</option>
+                  <option value="tbone">T-bone</option>
+                </select>
+              </label>
+            </div>
+            <p class="note" id="kerf-summary"></p>
+            <p class="note crossing" id="check-summary"></p>
+            <button
+              id="check-fix"
+              hidden
+              title="Move the smaller piece of each crossing clear of the one it runs into, leaving a gap of one bit"
+            >
+              Nudge apart
+            </button>
+          </section>
+
+          <section>
+            <h2>Layers</h2>
+            <p class="note">
+              The DXF comes out on three layers, each named with its depth, in cutting order: engrave
+              first, then the holes, then the outline — so the part stays held by the stock until the last
+              cut. Holes and the outline are told apart by nesting, so a shape inside a shape is a hole.
+            </p>
+            <div class="ref-controls">
+              <label class="field" title="Depth of the part outline — the cut that frees it from the stock">
+                <span>outside</span>
+                <input
+                  id="layer-outside"
+                  type="number"
+                  min="0"
+                  max="200"
+                  step="0.5"
+                  aria-label="outside cut depth"
+                />
+                <span class="unit">mm</span>
+              </label>
+              <label class="field" title="Depth of the holes and cut-outs inside a part">
+                <span>inside</span>
+                <input id="layer-inside" type="number" min="0" max="200" step="0.5" aria-label="inside cut depth" />
+                <span class="unit">mm</span>
+              </label>
+              <label class="field" title="Depth of engraving — letters and open lines are never cut through">
+                <span>engrave</span>
+                <input
+                  id="layer-engrave"
+                  type="number"
+                  min="0"
+                  max="200"
+                  step="0.5"
+                  aria-label="engrave depth"
+                />
+                <span class="unit">mm</span>
+              </label>
+              <label class="field" title="Board thickness — a depth deeper than this would cut into the table; 0 turns the check off">
+                <span>stock</span>
+                <input
+                  id="stock-thickness"
+                  type="number"
+                  min="0"
+                  max="300"
+                  step="0.5"
+                  aria-label="stock thickness"
+                />
+                <span class="unit">mm</span>
+              </label>
+              <label class="field" title="Holding tabs spaced evenly round the outline, so the freed part cannot move on the last pass; 0 leaves it to the ones you place with the Tab tool">
+                <span>tabs</span>
+                <input
+                  id="tab-count"
+                  type="number"
+                  min="0"
+                  max="40"
+                  step="1"
+                  aria-label="number of holding tabs"
+                />
+                <span class="dim">off</span>
+              </label>
+              <label class="field" title="How wide each tab is — wide enough to hold, narrow enough to snap or trim">
+                <span>width</span>
+                <input
+                  id="tab-width"
+                  type="number"
+                  min="0"
+                  max="200"
+                  step="0.5"
+                  aria-label="tab width"
+                />
+                <span class="unit">mm</span>
+              </label>
+            </div>
+            <p class="note" id="stock-note"></p>
+            <p class="note" id="layer-summary"></p>
+          </section>
+
+          <section>
+            <h2>Nesting</h2>
+            <p class="note">
+              Filling the board with copies keeps this strip clear along every edge — room for clamps, and for
+              the bit to leave the cut.
+            </p>
+            <label class="field" title="Strip kept clear along every board edge when filling it with copies">
+              <span>edge</span>
+              <input
+                id="nest-margin"
+                type="number"
+                min="0"
+                step="1"
+                placeholder="margin"
+                aria-label="nesting margin"
+              />
+              <span class="unit">mm</span>
+            </label>
+          </section>
+
+          <section class="notes">
+            <h2>Assembly</h2>
+            <ul>
+              <li>Joints are shared points, so connected shapes stay exactly closed.</li>
+              <li>Mirror with gap 0 welds the copy onto the seam — build one half, get both.</li>
+              <li>Weld or heal before exporting to kill hairline gaps.</li>
+            </ul>
+          </section>
+        </aside>
+
+        <div class="stage">
+          <canvas id="canvas"></canvas>
+        </div>
+      </main>
+
+      <footer class="status">
+        <span id="coords">0.00, 0.00 mm</span>
+        <span id="zoom">400%</span>
+        <span id="board">no board</span>
+        <span id="counts">0 nodes · 0 edges</span>
+        <span id="selection">no selection</span>
+        <span id="message"></span>
+        <span id="hint" class="hint"></span>
+      </footer>
+    </div>
+
+    <div id="gallery" class="gallery" hidden>
+      <section class="gallery-card" role="dialog" aria-modal="true" aria-labelledby="gallery-title" tabindex="-1">
+        <header class="gallery-head">
+          <h2 id="gallery-title">Gallery</h2>
+          <span id="gallery-count" class="gallery-count"></span>
+          <button id="gallery-backup" title="Save every drawing to one JSON file">Back up…</button>
+          <button id="gallery-restore" title="Add drawings from a backup file">Restore…</button>
+          <input id="gallery-restore-file" type="file" accept=".json,application/json" hidden />
+          <button id="gallery-close" title="Close (Esc)">Close</button>
+        </header>
+        <div class="gallery-body">
+          <div id="gallery-list" class="gallery-list"></div>
+          <div class="gallery-detail">
+            <p id="gallery-empty" class="gallery-empty">
+              Nothing saved yet. Press <strong>Save</strong> in the toolbar and this drawing appears here,
+              ready to open again — or <strong>Restore…</strong> to bring back a backup file.
+            </p>
+            <div id="gallery-preview" hidden>
+              <div class="gallery-name-row">
+                <input id="gallery-name" type="text" spellcheck="false" aria-label="drawing name" />
+                <button id="gallery-rename" title="Rename this saved drawing">Rename</button>
+                <button id="gallery-open" class="primary" title="Open this drawing for editing">Open</button>
+                <button id="gallery-delete" class="danger" title="Delete this drawing from the gallery">Delete</button>
+              </div>
+              <div id="gallery-tabs" class="gallery-tabs" role="tablist" aria-label="file type">
+                <button type="button" data-format="svg" class="active">SVG</button>
+                <button type="button" data-format="dxf">DXF</button>
+                <button type="button" data-format="json">JSON</button>
+                <button type="button" data-format="png">PNG</button>
+              </div>
+              <div class="gallery-format">
+                <pre id="gallery-text" class="gallery-text"></pre>
+                <div id="gallery-shot-wrap" class="gallery-shot-wrap" hidden>
+                  <img id="gallery-shot" class="gallery-shot" alt="" />
+                </div>
+              </div>
+              <div class="gallery-actions">
+                <button id="gallery-download">Download SVG</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div id="restore-preview" class="restore-preview" hidden>
+        <div class="restore-card" role="dialog" aria-modal="true" aria-labelledby="restore-title">
+          <header class="restore-head">
+            <h3 id="restore-title">Restore from backup</h3>
+            <span id="restore-file" class="restore-file"></span>
+          </header>
+          <p id="restore-summary" class="restore-summary"></p>
+          <ul id="restore-list" class="restore-list"></ul>
+          <p id="restore-note" class="restore-note"></p>
+          <div class="restore-actions">
+            <button id="restore-cancel" type="button">Cancel</button>
+            <button id="restore-confirm" type="button" class="primary">Restore</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="preview" class="gallery" hidden>
+      <section class="preview-card" role="dialog" aria-modal="true" aria-labelledby="preview-title" tabindex="-1">
+        <header class="gallery-head">
+          <h2 id="preview-title">Cut preview</h2>
+          <span id="preview-status" class="gallery-count"></span>
+          <button id="preview-jpg" type="button" title="Save this view as a JPEG to show someone">Save JPG</button>
+          <button id="preview-close" type="button" title="Close (Esc)">Close</button>
+        </header>
+        <div class="preview-body">
+          <aside class="preview-side">
+            <h3>Bits by pass</h3>
+            <div id="pass-bits" class="pass-bits"></div>
+            <p class="preview-hint">Pick a pass, then a bit below it.</p>
+
+            <h3>Your bits</h3>
+            <div id="bit-list" class="bit-list"></div>
+            <button id="bit-remove" type="button" class="tiny" disabled>Remove bit</button>
+
+            <h3>Save a bit</h3>
+            <label class="preview-field">
+              <span>kind</span>
+              <select id="bit-kind"></select>
+            </label>
+            <label class="preview-field">
+              <span>diameter</span>
+              <input id="bit-diameter" type="text" inputmode="decimal" aria-label="bit diameter" />
+              <span class="unit" data-length-unit>mm</span>
+            </label>
+            <label class="preview-field" id="bit-angle-row">
+              <span>angle</span>
+              <input id="bit-angle" type="text" inputmode="decimal" aria-label="included angle" />
+              <span class="unit">deg</span>
+            </label>
+            <label class="preview-field" id="bit-radius-row">
+              <span>corner</span>
+              <input id="bit-radius" type="text" inputmode="decimal" aria-label="corner radius" />
+              <span class="unit" data-length-unit>mm</span>
+            </label>
+            <label class="preview-field">
+              <span>name</span>
+              <input id="bit-name" type="text" spellcheck="false" aria-label="bit name" />
+            </label>
+            <button id="bit-save" type="button" class="primary">Save as new bit</button>
+          </aside>
+
+          <div class="preview-main">
+            <div class="preview-bar">
+              <div id="preview-tabs" class="gallery-tabs" role="tablist" aria-label="preview view">
+                <button type="button" data-view="plan" class="active">Plan</button>
+                <button type="button" data-view="solid">3D</button>
+              </div>
+              <label class="preview-field inline" id="preview-depth-row" hidden>
+                <span>exaggerate</span>
+                <input
+                  id="preview-depth"
+                  type="range"
+                  min="1"
+                  max="10"
+                  step="0.5"
+                  value="1"
+                  aria-label="depth exaggeration"
+                />
+                <span id="preview-depth-value" class="preview-readout">×1</span>
+              </label>
+              <label class="preview-field inline">
+                <span>pass</span>
+                <select id="preview-pass"></select>
+              </label>
+            </div>
+            <canvas id="preview-canvas" class="preview-canvas"></canvas>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div id="about" class="gallery" hidden>
+      <section
+        id="about-card"
+        class="about-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="about-title"
+        tabindex="-1"
+      >
+        <header class="gallery-head">
+          <h2 id="about-title">About Shapesmith</h2>
+          <span id="about-stamp" class="gallery-count"></span>
+          <button id="about-close" type="button" title="Close (Esc)">Close</button>
+        </header>
+        <div class="about-body">
+          <p id="about-summary" class="about-summary"></p>
+          <h3 id="about-heading" class="about-heading">What changed in this build</h3>
+          <ul id="about-changes" class="about-changes"></ul>
+          <pre id="about-details" class="about-details" hidden></pre>
+          <div class="about-actions">
+            <button
+              id="about-copy"
+              type="button"
+              title="Copy the version, build date and browser — for a bug report"
+            >
+              Copy details
+            </button>
+            <button
+              id="about-report"
+              type="button"
+              class="primary"
+              title="Open a mail draft with the build details already filled in"
+            >
+              Report a problem
+            </button>
+          </div>
+          <p id="about-status" class="about-status" hidden></p>
+          <p class="about-note">
+            The printed quick-start sheet carries this same stamp — if the paper and this header disagree, the
+            paper is from another build. Depth is still the CAM's business: a 2-D file has no tab height, and
+            nothing here knows your feeds and speeds.
+          </p>
+        </div>
+      </section>
+    </div>
+
+    <input id="file" type="file" accept=".json,.svg,.dxf,application/json,image/svg+xml,application/dxf" hidden />
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

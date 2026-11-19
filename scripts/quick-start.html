@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Shapesmith — quick start</title>
+    <style>
+      /* One sheet, two columns, meant to be printed and pinned up by the machine.
+         Everything in here is a fact the app will hold you to, so it is kept short
+         enough to read while the spindle warms up.
+
+         No paper size is forced: portrait, with millimetre margins, on whatever the
+         printer is loaded with. That matters because A4 and US Letter are not the
+         same shape — Letter is 6 mm wider and 18 mm shorter — so the layout is sized
+         to the *smaller* of the two: 186 mm of content in 277 mm, which clears
+         Letter's 259 mm by a good margin and A4's 277 mm outright. */
+      @page {
+        size: portrait;
+        margin: 11mm 12mm;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        background: #f1f1ee;
+        color: #14161a;
+        font: 9.2pt/1.32 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+
+      /* The on-screen preview is an A4-shaped page; print takes its own size. */
+      .sheet {
+        width: 210mm;
+        min-height: 297mm;
+        margin: 0 auto;
+        padding: 11mm 12mm 9mm;
+        background: #fff;
+      }
+
+      header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8mm;
+        border-bottom: 1.4pt solid #14161a;
+        padding-bottom: 2mm;
+        margin-bottom: 3mm;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: 17pt;
+        letter-spacing: -0.02em;
+      }
+
+      header p {
+        margin: 0;
+        color: #4b515c;
+        text-align: right;
+      }
+
+      /*
+       * Which build this sheet was printed from — the same stamp the app shows in
+       * its header, so the paper on the wall can be matched against the copy on the
+       * stick at a glance. Filled in by the bundle step.
+       */
+      header .stamp {
+        display: block;
+        margin-top: 0.7mm;
+        font: 600 8.4pt/1.2 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+        letter-spacing: 0.01em;
+        color: #14161a;
+        white-space: nowrap;
+      }
+
+      .cols {
+        column-count: 2;
+        column-gap: 8mm;
+      }
+
+      section {
+        break-inside: avoid;
+        margin-bottom: 3.4mm;
+      }
+
+      h2 {
+        margin: 0 0 1.2mm;
+        font-size: 8.4pt;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: #0f766e;
+        border-bottom: 0.6pt solid #c9cfd6;
+        padding-bottom: 0.7mm;
+      }
+
+      p {
+        margin: 0 0 1.2mm;
+      }
+
+      ul,
+      ol {
+        margin: 0;
+        padding-left: 4.2mm;
+      }
+
+      li {
+        margin-bottom: 0.7mm;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+
+      td,
+      th {
+        text-align: left;
+        vertical-align: top;
+        padding: 0.55mm 0;
+        border-bottom: 0.4pt solid #e4e7eb;
+      }
+
+      th {
+        width: 17mm;
+        padding-right: 2.4mm;
+        font-weight: 600;
+        color: #4b515c;
+        white-space: nowrap;
+      }
+
+      /* The depth column reads as a column of numbers, so it sits on the right. */
+      .layers th:last-child,
+      .layers td:last-child {
+        width: 13mm;
+        padding-right: 0;
+        text-align: right;
+        white-space: nowrap;
+      }
+
+      kbd {
+        display: inline-block;
+        min-width: 3.6mm;
+        padding: 0 0.9mm;
+        border: 0.5pt solid #b9c0c9;
+        border-bottom-width: 1.2pt;
+        border-radius: 1mm;
+        background: #f6f7f8;
+        font: 600 7.6pt/1.5 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+        text-align: center;
+      }
+
+      code {
+        font: 8pt/1.3 ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+        background: #f2f4f6;
+        padding: 0 0.6mm;
+      }
+
+      .note {
+        border-left: 2pt solid #db2777;
+        padding-left: 2mm;
+        color: #3d434d;
+      }
+
+      .layers td:first-child {
+        font-weight: 600;
+        white-space: nowrap;
+        padding-right: 2.4mm;
+      }
+
+      .order {
+        display: flex;
+        gap: 1.4mm;
+        align-items: center;
+        margin: 1mm 0 1.4mm;
+        font-size: 8.2pt;
+      }
+
+      .order span {
+        border: 0.5pt solid #b9c0c9;
+        border-radius: 1mm;
+        padding: 0.4mm 1.4mm;
+        background: #f6f7f8;
+      }
+
+      .order em {
+        color: #9aa2ad;
+        font-style: normal;
+      }
+
+      footer {
+        margin-top: 2mm;
+        border-top: 0.6pt solid #c9cfd6;
+        padding-top: 1.4mm;
+        color: #6b7280;
+        font-size: 7.6pt;
+        display: flex;
+        justify-content: space-between;
+        gap: 6mm;
+      }
+
+
+
+      @media print {
+        html,
+        body {
+          background: #fff;
+        }
+
+        .sheet {
+          width: auto;
+          min-height: 0;
+          margin: 0;
+          padding: 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="sheet">
+      <header>
+        <h1>Shapesmith — quick start</h1>
+        <p>
+          Cutting shop sheet · the drawing is the record, the preview is the check
+          <span class="stamp" id="build-stamp">v— · —</span>
+        </p>
+      </header>
+
+      <div class="cols">
+        <section>
+          <h2>Opening it on the shop machine</h2>
+          <p>
+            Double-click <code>shapesmith.html</code>. One file, no install, no internet. Everything is
+            millimetres inside the file; the units box changes what you read — and what a
+            <strong>DXF</strong> is written in, so set it to match the CAM before exporting.
+          </p>
+          <p class="note">
+            Opened straight from a stick, the browser will not keep a gallery or an autosave. Draw, import and
+            export work normally — press <strong>DXF</strong> before you close the tab. Served over http, the
+            gallery and autosave come back.
+          </p>
+        </section>
+
+        <section>
+          <h2>Tools</h2>
+          <table>
+            <tr><th>Select</th><td><kbd>V</kbd> click, drag to move, shift to add, Esc releases</td></tr>
+            <tr><th>Point</th><td><kbd>P</kbd> a marker other shapes snap and weld to</td></tr>
+            <tr><th>Line</th><td><kbd>L</kbd> click start, click end, or drag</td></tr>
+            <tr><th>Arc</th><td><kbd>A</kbd> start, a point on the curve, end</td></tr>
+            <tr><th>Rect</th><td><kbd>R</kbd> corner to corner</td></tr>
+            <tr><th>Circle</th><td><kbd>C</kbd> centre to radius</td></tr>
+            <tr><th>Sketch</th><td><kbd>S</kbd> a rough stroke comes back clean; circles, rectangles and lines are recognised</td></tr>
+            <tr><th>Text</th><td><kbd>Shift</kbd>+<kbd>T</kbd> type in the Text panel, click to place</td></tr>
+            <tr><th>Rotate</th><td><kbd>T</kbd> click or <kbd>Tab</kbd> to turn a step; Alt-click sets the pivot</td></tr>
+            <tr><th>Measure</th><td><kbd>D</kbd> two points, joints snap; never exported</td></tr>
+            <tr><th>Tab</th><td><kbd>H</kbd> click the outline to leave a holding tab, drag it to slide, click to remove</td></tr>
+          </table>
+        </section>
+
+        <section>
+          <h2>Building a part</h2>
+          <ol>
+            <li>Set the <strong>board</strong> — the dashed outline, with its centre lines as mirror axes.</li>
+            <li>Build one side against those centre lines: stamps, lines, arcs, or a sketch.</li>
+            <li><strong>Mirror H</strong> (<kbd>M</kbd>) with gap <code>0</code> welds the copy onto the seam — build one half, get both. <kbd>Shift</kbd>+<kbd>M</kbd> mirrors vertically.</li>
+            <li><strong>Weld</strong> (<kbd>W</kbd>) at joints, <strong>Heal gaps</strong> (<kbd>G</kbd>) to kill hairlines.</li>
+            <li>Letter it, then check the outline is one closed contour — the Layers panel counts them.</li>
+          </ol>
+        </section>
+
+        <section>
+          <h2>Cut settings</h2>
+          <ul>
+            <li><strong>bit</strong> + <strong>cut</strong> = cutter compensation. <em>auto</em> cuts outside parts and inside holes, so the part comes out the size you drew.</li>
+            <li><strong>corners</strong> — dogbone or T-bone clears an inside corner a round bit cannot reach.</li>
+            <li><strong>depths</strong> per layer, and the <strong>stock</strong> thickness, which warns when a depth would go through the board.</li>
+            <li><strong>tabs</strong>: <em>tabs</em> spaces them evenly, <em>width</em> sets the gap. Set 0 and place them by hand with the Tab tool.</li>
+          </ul>
+        </section>
+
+        <section>
+          <h2>Layers and export order</h2>
+          <div class="order"><span>ENGRAVE</span><em>→</em><span>INSIDE</span><em>→</em><span>OUTSIDE</span></div>
+          <table class="layers">
+            <tr><th>Layer</th><th>What is on it</th><th>Depth</th></tr>
+            <tr><td>ENGRAVE</td><td>letters, open lines — never cut through</td><td>1 mm</td></tr>
+            <tr><td>INSIDE</td><td>holes and cut-outs</td><td>6 mm</td></tr>
+            <tr><td>OUTSIDE</td><td>the outline that frees the part, broken at each tab</td><td>6 mm</td></tr>
+          </table>
+          <p>
+            Each layer is named with its depth (<code>OUTSIDE 6mm</code>), so the depths travel with the file.
+            The order is engrave first, outline last — the part stays held until the final pass.
+          </p>
+          <p class="note">
+            A tab is a real gap: four tabs on a rectangle is eight pieces on <code>OUTSIDE</code>. If your CAM
+            makes its own tabs, use one scheme or the other, never both.
+          </p>
+        </section>
+
+        <section>
+          <h2>Which file to send</h2>
+          <table>
+            <tr><th>DXF</th><td>the machine. Three layers, depths in the names, engrave first. Written in the unit on screen.</td></tr>
+            <tr><th>SVG</th><td>vinyl, laser, or a shop that wants vectors; same cut path, in millimetres.</td></tr>
+            <tr><th>JSON</th><td>the drawing itself — reopen it here and carry on editing. Keep this one.</td></tr>
+            <tr><th>PNG</th><td>a picture of the drawing; the 3D preview saves a JPG of the proof.</td></tr>
+          </table>
+        </section>
+
+        <section>
+          <h2>Before the bit drops</h2>
+          <ol>
+            <li>Look at <strong>Plan</strong>: the band is exactly as wide as the bit cuts, and it stops at each tab.</li>
+            <li>Look at <strong>3D</strong>: passes deeper than the stock stop at the bottom — the file still says what you typed.</li>
+            <li>Check the <strong>check:</strong> line — self-crossings are marked on the canvas in red.</li>
+            <li>Export <strong>DXF</strong>, open it in the CAM, confirm three layers and the order.</li>
+            <li>Cut a small test. Part small by the bit diameter ⇒ compensation was off. Small by a few tenths all round ⇒ the machine.</li>
+          </ol>
+        </section>
+
+        <section>
+          <h2>Keys worth keeping</h2>
+          <p>
+            <kbd>Esc</kbd> release selection · <kbd>Tab</kbd> turn again · <kbd>0</kbd> fit ·
+            <kbd>Space</kbd>-drag pan · wheel zoom · swipe or <kbd>Shift</kbd>+wheel scroll ·
+            <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo ·
+            <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo · <kbd>Ctrl</kbd>+<kbd>A</kbd> all ·
+            <kbd>Ctrl</kbd>+<kbd>C</kbd>/<kbd>V</kbd> copy/paste · <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicate ·
+            <kbd>X</kbd> detach · <kbd>F</kbd> flip H, <kbd>Shift</kbd>+<kbd>F</kbd> flip V.
+          </p>
+        </section>
+      </div>
+
+      <footer>
+        <span>Shapesmith · one HTML file · drawings export as DXF, SVG, JSON or PNG</span>
+        <span>Keep the DXF beside the job; a screenshot is not a cut file.</span>
+      </footer>
+    </div>
+  </body>
+</html>
